@@ -38,8 +38,9 @@ struct SecretComputeContract {
 	static constexpr int32_t VERSION = 1;
 };
 
-//! The value a param holds in the secret when its storage computes it (not redacted, holds nothing).
-static constexpr const char *MARKER = "computed";
+//! A param its storage computes holds the service's reference, `mint+<operation>://...` (not redacted).
+static constexpr const char *COMPUTED_PREFIX = "mint+";
+inline bool IsComputed(const string &value);
 
 //! What the consumer asks. Its own memory, read by the provider during the call only.
 struct ComputeRequest {
@@ -164,6 +165,16 @@ public:
 R6 gains: "A **neutral** contract - one no producer owns, any extension may provide or consume (`secret_*`) -
 belongs to this repository and changes only through a spec here, as `hooks/`." The contracts README and CLAUDE.md
 list `secret_*.hpp` beside `acl_*`, `tresor_*`, `mirror_*`. Namespace `duckdb::secret_compute`.
+
+## Amended before any release (2026-11-28)
+
+The separate marker `MARKER = "computed"` is gone. A param its storage computes keeps the service's own reference as
+its value, `mint+<operation>://...` (tresor specs/050), and `IsComputed(value)` tells a consumer so.
+- A secret read back and written again keeps the reference, so the marker can no longer replace it.
+- There is nothing for a service or a client to refuse by value.
+
+No extension had released against v0.17.0, so the tag moved to this commit instead of a new version. The contract's
+stamp (`SCMP`, version 1) is unchanged.
 
 ## Compatibility
 

@@ -99,6 +99,13 @@ int main() {
 	auto &pool = *reinterpret_cast<BufferPool *>(pool_storage);
 	auto &context = *reinterpret_cast<ClientContext *>(context_storage);
 
+	// a computed param holds its service's reference
+	Check(IsComputed("mint+unwrap://key/backup_keys") && IsComputed("mint+unwrap://azkv/v/k") && IsComputed("mint+"),
+	      "a mint+ reference is computed");
+	Check(!IsComputed("computed") && !IsComputed("") && !IsComputed("mint") && !IsComputed("MINT+unwrap://x") &&
+	          !IsComputed(" mint+unwrap://x") && !IsComputed("ref+azkv://v/s"),
+	      "anything else is a value");
+
 	ObjectCache cache(pool);
 	string why;
 	auto consumer_side = SecretCompute::Reach(cache, why);
