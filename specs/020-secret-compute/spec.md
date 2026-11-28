@@ -99,11 +99,15 @@ public:
 	optional_idx GetEstimatedCacheMemory() const override; // optional_idx(): never evicted
 	static shared_ptr<SecretCompute> Reach(ObjectCache &cache, string &why);
 
+	//! Virtual, as the destructor: every call runs the code of the image that created the registry, so its map is
+	//! allocated and freed by one image only (a Windows build links its runtime statically).
+	~SecretCompute() override;
 	//! A storage's extension, when it registers the storage `name` with the secret manager: provide for it.
 	//! False when the name is provided already.
-	bool Provide(const string &name, shared_ptr<SecretComputeProvider> provider);
+	virtual bool Provide(const string &name, shared_ptr<SecretComputeProvider> provider);
 	//! The consumer. False with `error` set: NOT_COMPUTED when no provider holds the storage.
-	bool Compute(ClientContext &context, const ComputeRequest &request, ComputedValue &out, ComputeError &error);
+	virtual bool Compute(ClientContext &context, const ComputeRequest &request, ComputedValue &out,
+	                     ComputeError &error);
 };
 
 } // namespace secret_compute
@@ -128,7 +132,9 @@ public:
   calls the provider without it. Calls are concurrent, from any thread.
 - **The running statement's context.** A consumer calls `Compute` while its statement runs (a scan's bind or init, on
   DuckDB's worker threads), with that statement's `ClientContext`; a provider refuses (`DENIED`) a call on a context
-  with no query running, since whom it computes for is the statement's caller.
+  with no query running, since whom it computes for is the statement's caller. On 2.0:
+  `context.transaction.HasActiveTransaction() && context.transaction.GetActiveQuery() != MAXIMUM_QUERY_ID` (an
+  active transaction alone stays between the statements of a `BEGIN`).
 - **No exception crosses** (R1, R2: the images' exception types are not each other's). The provider is `noexcept`
   and catches everything; the consumer turns a `ComputeError` into its own exception:
   - `DENIED`: the caller may not use the secret (or no statement runs);
@@ -137,13 +143,18 @@ public:
   - `UNAVAILABLE`: what computes it cannot be reached now; may succeed later;
   - `FAILED`: it will not work until an operator acts (the service refuses lastingly, or fails).
 - **No heap block crosses the images.** The request is the consumer's memory, read during the call; the value and the
-  error message are inline buffers in objects the consumer owns. (A Windows build links its runtime statically: a block
-  allocated by one image must not be freed by another.)
-- **The value** is secret material: a provider never logs it. The consumer keeps it for the statement that asked, and
-  no longer - reuse across statements is the provider's, which tells callers apart; a consumer cannot.
+  error message are inline buffers in objects the consumer owns; the registry's own map is touched only by the code
+  of the image that created it (its methods and destructor are virtual), and the provider's `shared_ptr` control
+  block is the provider's image's (it deletes through its own deleter). (A Windows build links its runtime
+  statically: a block allocated by one image must not be freed by another.)
+- **The value** is secret material: a provider never logs it. A consumer reuses it only within a scope it checks for
+  each caller: without a check, for the statement that asked (reuse across statements is the provider's, which tells
+  callers apart); with one - in every statement, in its context, the caller still sees the secret through the secret
+  manager - within the scope it checks (mssql: an opened backup).
 - A mismatch: `Reach` returns null with the reason (R3). A consumer then fails closed - a param marked `computed` with
   no contract, or no provider, is an error, never a fall back to anything else. A provider whose `Reach` fails keeps
-  its storage working for lookups and reports that it computes nothing.
+  its storage working for lookups and reports that it computes nothing (it holds no provision then: the one case where
+  its storage exists without one).
 
 ### The charter (R6)
 
