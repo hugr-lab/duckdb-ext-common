@@ -38,16 +38,17 @@ struct SecretComputeContract {
 	static constexpr int32_t VERSION = 1;
 };
 
-//! The value a param holds in the secret when its storage computes it (not redacted, holds nothing).
-static constexpr const char *MARKER = "computed";
+//! Whether a param's value is the service's reference to `operation` (lower case), `mint+<operation>://...`.
+inline bool IsComputed(const string &value, const string &operation);
 
 //! What the consumer asks. Its own memory, read by the provider during the call only.
 struct ComputeRequest {
 	string storage; // the secret entry's storage_mode, as the secret manager names the storage
 	string secret;  // the secret's name, as that storage holds it
-	string param;   // the computed param ("unwrap")
+	string param;   // the param that holds the reference ("private_key")
 	string input;   // bytes
 	unordered_map<string, string> context; // the operation's own keys ("thumbprint"); not secret
+	string operation; // the operation the consumer expects ("unwrap"); another named: NOT_COMPUTED. Empty: the value's
 };
 
 //! The computed bytes: inline (no heap block crosses the images), non-copyable, wiped (a volatile write) when
@@ -164,6 +165,19 @@ public:
 R6 gains: "A **neutral** contract - one no producer owns, any extension may provide or consume (`secret_*`) -
 belongs to this repository and changes only through a spec here, as `hooks/`." The contracts README and CLAUDE.md
 list `secret_*.hpp` beside `acl_*`, `tresor_*`, `mirror_*`. Namespace `duckdb::secret_compute`.
+
+## Amended before any release (2026-11-28)
+
+The separate marker `MARKER = "computed"` is gone. A param its storage computes keeps the service's own reference as
+its value: the reference to the operation that computes it, `mint+<operation>://...` - a backup key's
+`private_key = 'mint+unwrap://...'` (tresor specs/050) - and `IsComputed(value, "unwrap")` tells a consumer so. The
+consumer asks for the operation it expects, so a generated param's reference (`mint+login://...`, resolved by the
+service) never reads as it.
+- A secret read back and written again keeps the reference, so the marker can no longer replace it.
+- There is nothing for a service or a client to refuse by value.
+
+No extension had released against v0.17.0, so the tag moved to this commit instead of a new version. The contract's
+stamp (`SCMP`, version 1) is unchanged.
 
 ## Compatibility
 

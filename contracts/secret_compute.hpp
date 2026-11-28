@@ -3,16 +3,17 @@
 //
 // A secret storage registered with DuckDB's secret manager may hold a parameter it never hands out
 // but computes on request - a backup key's `unwrap` of a wrapped content key, the private key staying
-// with the secrets service. The secret holds MARKER ("computed") in that param. A consumer that finds
-// such a secret through the secret manager asks the storage the secret came from, by the storage's
-// name, without knowing which extension that is:
+// with the secrets service. That param holds, instead of its value, the service's reference to the
+// operation that computes it: `private_key = 'mint+unwrap://...'` (IsComputed). A consumer that finds
+// such a secret through the secret manager asks the storage the secret came from, by the storage's name,
+// without knowing which extension that is:
 //
 //   string why;
 //   auto registry = SecretCompute::Reach(db.GetObjectCache(), why);       // either side, any order
 //   // a storage's extension, before it registers the storage `name` (and not at all when refused):
 //   if (!registry || !registry->Provide(name, provider)) { ... do not register ... }
 //   // a consumer, while its statement runs, with that statement's context:
-//   ComputeRequest request {entry.storage_mode, secret_name, "unwrap", input, {{"thumbprint", tp}}};
+//   ComputeRequest request {entry.storage_mode, secret_name, "private_key", input, {{"thumbprint", tp}}, "unwrap"};
 //   ComputedValue value;   // inline, wiped when destroyed
 //   ComputeError error;
 //   if (!registry || !registry->Compute(context, request, value, error)) { ... error.kind, error.Message() ... }
@@ -53,8 +54,13 @@ struct SecretComputeContract {
 	static constexpr int32_t VERSION = 1;        // 1: spec 020
 };
 
-//! The value a param holds in the secret when its storage computes it (not redacted: it holds nothing).
-static constexpr const char *MARKER = "computed";
+//! Whether a param's value is the service's reference to `operation` (lower case: "unwrap"), which its storage
+//! computes: `mint+unwrap://...`. A consumer asks for the operation it expects, so another reference (a generated
+//! param's `mint+login://...`, which the service resolves itself) never reads as that one.
+inline bool IsComputed(const string &value, const string &operation) {
+	auto prefix = "mint+" + operation + "://";
+	return !operation.empty() && value.compare(0, prefix.size(), prefix) == 0;
+}
 
 //! What the consumer asks. Its own memory, read by the provider during the call only.
 struct ComputeRequest {
@@ -62,12 +68,15 @@ struct ComputeRequest {
 	string storage;
 	//! The secret's name, as that storage holds it.
 	string secret;
-	//! The computed param ("unwrap").
+	//! The param that holds the reference ("private_key").
 	string param;
 	//! Bytes.
 	string input;
 	//! The operation's own keys ("thumbprint"); not secret.
 	unordered_map<string, string> context;
+	//! The operation the consumer expects ("unwrap"): a storage whose param now names another computes nothing
+	//! (NOT_COMPUTED). Empty: the one the param's value names.
+	string operation;
 };
 
 //! Wipes memory the compiler may not elide.

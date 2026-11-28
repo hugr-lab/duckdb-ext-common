@@ -99,6 +99,16 @@ int main() {
 	auto &pool = *reinterpret_cast<BufferPool *>(pool_storage);
 	auto &context = *reinterpret_cast<ClientContext *>(context_storage);
 
+	// a computed param holds its service's reference
+	Check(IsComputed("mint+unwrap://key/backup_keys", "unwrap") && IsComputed("mint+unwrap://azkv/v/k", "unwrap"),
+	      "the reference to the expected operation is computed");
+	Check(!IsComputed("mint+login://idp", "unwrap") && !IsComputed("mint+unwrap:/x", "unwrap") &&
+	          !IsComputed("mint+", "unwrap") && !IsComputed("computed", "unwrap") && !IsComputed("", "unwrap") &&
+	          !IsComputed("mint+://x", "") && !IsComputed("MINT+UNWRAP://x", "unwrap") &&
+	          !IsComputed(" mint+unwrap://x", "unwrap") && !IsComputed("ref+azkv://v/s", "unwrap") &&
+	          !IsComputed("-----BEGIN PRIVATE KEY-----", "unwrap"),
+	      "another operation's reference, a key, or anything else is a value");
+
 	ObjectCache cache(pool);
 	string why;
 	auto consumer_side = SecretCompute::Reach(cache, why);
@@ -132,7 +142,7 @@ int main() {
 	Check(!provider_side->Provide("lab", nullptr), "a null provider: refused");
 
 	{
-		ComputeRequest request {"CORP", "backup_key", "unwrap", "abc", {{"suffix", "!"}}};
+		ComputeRequest request {"CORP", "backup_key", "private_key", "abc", {{"suffix", "!"}}};
 		ComputedValue value;
 		ComputeError error;
 		bool ok = consumer_side->Compute(context, request, value, error);
@@ -140,7 +150,7 @@ int main() {
 		      "routed by name, case-insensitively, to the first provider");
 	}
 	{
-		ComputeRequest request {"lab", "backup_key", "unwrap", "abc", {}};
+		ComputeRequest request {"lab", "backup_key", "private_key", "abc", {}};
 		ComputedValue value;
 		value.Set(const_data_ptr_cast("stale"), 5);
 		ComputeError error;
