@@ -3,8 +3,8 @@
 //
 // A secret storage registered with DuckDB's secret manager may hold a parameter it never hands out
 // but computes on request - a backup key's `unwrap` of a wrapped content key, the private key staying
-// with the secrets service. That param holds the service's reference, `mint+<operation>://...`
-// (IsComputed). A consumer that finds such a secret through the secret manager asks the storage the
+// with the secrets service. That param holds the service's reference to the operation of its own name,
+// `mint+<param>://...` - `unwrap = 'mint+unwrap://...'` (IsComputed). A consumer that finds such a secret through the secret manager asks the storage the
 // secret came from, by the storage's name, without knowing which extension that is:
 //
 //   string why;
@@ -53,13 +53,12 @@ struct SecretComputeContract {
 	static constexpr int32_t VERSION = 1;        // 1: spec 020
 };
 
-//! A param its storage computes holds the service's reference: a value that begins with this prefix
-//! (`mint+unwrap://...`), not redacted - it names what computes it and holds nothing secret.
-static constexpr const char *COMPUTED_PREFIX = "mint+";
-
-//! Whether a param's value says its storage computes it.
-inline bool IsComputed(const string &value) {
-	return value.compare(0, 5, COMPUTED_PREFIX) == 0;
+//! A param its storage computes holds the service's reference to the operation of the param's own name:
+//! `mint+<param>://...` (`unwrap` -> `mint+unwrap://...`). Not redacted: it names what computes it and holds nothing
+//! secret. A generated param's reference (`mint+login://...`) is the service's to resolve and never one of these.
+inline bool IsComputed(const string &param, const string &value) {
+	auto prefix = "mint+" + param + "://";
+	return !param.empty() && value.compare(0, prefix.size(), prefix) == 0;
 }
 
 //! What the consumer asks. Its own memory, read by the provider during the call only.
