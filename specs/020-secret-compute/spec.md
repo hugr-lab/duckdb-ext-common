@@ -45,7 +45,7 @@ inline bool IsComputed(const string &value, const string &operation);
 struct ComputeRequest {
 	string storage; // the secret entry's storage_mode, as the secret manager names the storage
 	string secret;  // the secret's name, as that storage holds it
-	string param;   // the computed param ("unwrap")
+	string param;   // the param that holds the reference ("private_key")
 	string input;   // bytes
 	unordered_map<string, string> context; // the operation's own keys ("thumbprint"); not secret
 };

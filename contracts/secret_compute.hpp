@@ -13,7 +13,7 @@
 //   // a storage's extension, before it registers the storage `name` (and not at all when refused):
 //   if (!registry || !registry->Provide(name, provider)) { ... do not register ... }
 //   // a consumer, while its statement runs, with that statement's context:
-//   ComputeRequest request {entry.storage_mode, secret_name, "unwrap", input, {{"thumbprint", tp}}};
+//   ComputeRequest request {entry.storage_mode, secret_name, "private_key", input, {{"thumbprint", tp}}};
 //   ComputedValue value;   // inline, wiped when destroyed
 //   ComputeError error;
 //   if (!registry || !registry->Compute(context, request, value, error)) { ... error.kind, error.Message() ... }
@@ -68,7 +68,7 @@ struct ComputeRequest {
 	string storage;
 	//! The secret's name, as that storage holds it.
 	string secret;
-	//! The computed param ("unwrap").
+	//! The param that holds the reference ("private_key").
 	string param;
 	//! Bytes.
 	string input;

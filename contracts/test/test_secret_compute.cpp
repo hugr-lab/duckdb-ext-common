@@ -142,7 +142,7 @@ int main() {
 	Check(!provider_side->Provide("lab", nullptr), "a null provider: refused");
 
 	{
-		ComputeRequest request {"CORP", "backup_key", "unwrap", "abc", {{"suffix", "!"}}};
+		ComputeRequest request {"CORP", "backup_key", "private_key", "abc", {{"suffix", "!"}}};
 		ComputedValue value;
 		ComputeError error;
 		bool ok = consumer_side->Compute(context, request, value, error);
@@ -150,7 +150,7 @@ int main() {
 		      "routed by name, case-insensitively, to the first provider");
 	}
 	{
-		ComputeRequest request {"lab", "backup_key", "unwrap", "abc", {}};
+		ComputeRequest request {"lab", "backup_key", "private_key", "abc", {}};
 		ComputedValue value;
 		value.Set(const_data_ptr_cast("stale"), 5);
 		ComputeError error;
