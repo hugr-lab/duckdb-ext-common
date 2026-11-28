@@ -11,9 +11,9 @@
 `contracts/secret_compute.hpp`, a new contract that is **storage-neutral**: a secret storage registered with DuckDB's
 secret manager may compute one of a secret's parameters from bytes the consumer hands it, and a consumer asks the
 storage a secret came from without knowing which extension that is. DuckDB's secret manager has no such call, and
-this does not change DuckDB: the contract sits beside it, in its terms - a storage's name, a secret's name, a param,
-an input. It is owned by this repository (an amendment to R6), not by a producer, since any storage may provide it
-and any extension consume it.
+this does not change DuckDB: the contract sits beside it, in its terms - a storage, a secret, a param, an input. It is
+owned by this repository (an amendment to R6), not by a producer, since any storage may provide it and any extension
+consume it.
 
 ## Problem
 
@@ -41,28 +41,52 @@ struct SecretComputeContract {
 //! The value a param holds in the secret when its storage computes it (not redacted, holds nothing).
 static constexpr const char *MARKER = "computed";
 
-//! The computed bytes, zeroed when destroyed or reassigned.
-struct ComputedValue {
-	string value;
-	int64_t reusable_until = 0; // unix seconds; 0 = for the statement that asked only
-	~ComputedValue();           // inline: wipes value
+//! What the consumer asks. Its own memory, read by the provider during the call only.
+struct ComputeRequest {
+	string storage; // the secret entry's storage_mode, as the secret manager names the storage
+	string secret;  // the secret's name, as that storage holds it
+	string param;   // the computed param ("unwrap")
+	string input;   // bytes
+	unordered_map<string, string> context; // the operation's own keys ("thumbprint"); not secret
+};
+
+//! The computed bytes: inline (no heap block crosses the images), non-copyable, wiped (a volatile write) when
+//! destroyed or cleared.
+class ComputedValue {
+public:
+	static constexpr idx_t CAPACITY = 512;
+	ComputedValue() = default;
+	ComputedValue(const ComputedValue &) = delete;
+	ComputedValue &operator=(const ComputedValue &) = delete;
+	~ComputedValue(); // Clear()
+	bool Set(const_data_ptr_t data, idx_t size); // false when size > CAPACITY (nothing kept)
+	const_data_ptr_t Data() const;
+	idx_t Size() const;
 	void Clear();
+
+private:
+	data_t bytes[CAPACITY];
+	idx_t size = 0;
 };
 
-enum class ComputeErrorKind : uint8_t { NONE, DENIED, INVALID_INPUT, NOT_COMPUTED, UNAVAILABLE };
+enum class ComputeErrorKind : uint8_t { NONE, DENIED, INVALID_INPUT, NOT_COMPUTED, UNAVAILABLE, FAILED };
 
+//! Why a call failed. The message is inline too, truncated; never the input or a computed byte.
 struct ComputeError {
+	static constexpr idx_t CAPACITY = 512;
 	ComputeErrorKind kind = ComputeErrorKind::NONE;
-	string message; // for people; never the input or a computed byte
+	void Set(ComputeErrorKind kind, const string &message);
+	string Message() const; // built in the caller's image
+private:
+	char message[CAPACITY] = {};
 };
 
-//! What a storage implements (in its own image; called through the vtable, R1).
+//! What a storage implements (in its own image; called through the vtable, R1). Never throws.
 class SecretComputeProvider {
 public:
 	virtual ~SecretComputeProvider() = default;
-	//! Never throws: every failure is false with `error` set.
-	virtual bool Compute(ClientContext &context, const string &storage, const string &secret, const string &param,
-	                     const string &input, ComputedValue &out, ComputeError &error) noexcept = 0;
+	virtual bool Compute(ClientContext &context, const ComputeRequest &request, ComputedValue &out,
+	                     ComputeError &error) noexcept = 0;
 };
 
 class SecretCompute : public ObjectCacheEntry {
@@ -71,39 +95,55 @@ public:
 	int32_t contract_version = SecretComputeContract::VERSION;
 
 	static string ObjectType(); // "secret_compute"
+	string GetObjectType() override;
+	optional_idx GetEstimatedCacheMemory() const override; // optional_idx(): never evicted
 	static shared_ptr<SecretCompute> Reach(ObjectCache &cache, string &why);
 
-	//! A storage's extension: provide for the storage it registered under `storage` (case-insensitive, as the
-	//! secret manager compares storage names). False when another provider holds the name.
-	bool Provide(const string &storage, shared_ptr<SecretComputeProvider> provider);
-	//! The consumer: hand the call to the provider of `storage`. False with NOT_COMPUTED when none provides.
-	bool Compute(ClientContext &context, const string &storage, const string &secret, const string &param,
-	             const string &input, ComputedValue &out, ComputeError &error);
+	//! A storage's extension, when it registers the storage `name` with the secret manager: provide for it.
+	//! False when the name is provided already.
+	bool Provide(const string &name, shared_ptr<SecretComputeProvider> provider);
+	//! The consumer. False with `error` set: NOT_COMPUTED when no provider holds the storage.
+	bool Compute(ClientContext &context, const ComputeRequest &request, ComputedValue &out, ComputeError &error);
 };
 
 } // namespace secret_compute
 } // namespace duckdb
 ```
 
-- **Routing** is by the storage the secret manager names for the secret (the entry's `storage_mode`). A consumer
-  passes it as it found the secret (`LookupSecret`'s match, `GetSecretByName(name, storage)`); several storages of one
-  provider (tresor's `corp` and `lab`) are separate names, each routed to its own.
+- **Never evicted.** `GetEstimatedCacheMemory()` returns `optional_idx()`, so the ObjectCache's LRU never drops the
+  registry (and its provisions with it), as acl_connection's `AclSessionHooks`.
+- **Routing**: by `request.storage` (the name, compared case-insensitively as the secret manager does). Several
+  storages of one provider (tresor's `corp` and `lab`) are separate names, each routed to its own.
+- **A name has one provider, and its storage exists only with it.** `Provide` is first-come and refuses a name
+  already provided; an extension provides for a storage before it registers it with the secret manager and does not
+  register it when refused (tresor: the ATTACH fails). So a storage of that extension exists under a name only if its
+  provision does, and no other provider can hold that name. (The secret manager's storages by name are private API on
+  2.0, so the registry cannot compare the storage itself; and an extension is native code in the process, trusted as
+  such - the rule guards against mistakes, not against an extension that means harm.) A provision whose storage then
+  fails to register (a name the secret manager already holds) answers `NOT_COMPUTED`: its provider serves no such
+  storage.
 - **Provide, never withdraw.** DuckDB cannot remove a secret storage, so a provision lives as long as the instance; a
-  storage not serving now answers `NOT_COMPUTED` itself. `Provide` refuses a name already provided: only the
-  extension that registered a storage provides for it.
+  storage not serving now answers `NOT_COMPUTED` itself.
 - **Locking**: the registry's mutex guards the map only; `Compute` copies the provider's `shared_ptr` under it and
-  calls the provider without it. Calls are concurrent, from any thread, with the statement's `ClientContext`.
-- **No exception crosses** (R1, R2: the images' exception types are not each other's). The provider's `Compute` is
-  `noexcept` and catches everything; the consumer turns a `ComputeError` into its own exception.
-  - `DENIED`: the caller may not use the secret.
-  - `INVALID_INPUT`: the input does not compute, one message for every cause (no oracle).
-  - `NOT_COMPUTED`: the param is not computed, the storage provides none, or does not serve now.
-  - `UNAVAILABLE`: what computes it cannot be reached now; may succeed later.
-- **The value** is secret material: a provider never logs it, and `ComputedValue` wipes it. The consumer keeps it for
-  the statement that asked, and beyond it no longer than `reusable_until`.
+  calls the provider without it. Calls are concurrent, from any thread.
+- **The running statement's context.** A consumer calls `Compute` while its statement runs (a scan's bind or init, on
+  DuckDB's worker threads), with that statement's `ClientContext`; a provider refuses (`DENIED`) a call on a context
+  with no query running, since whom it computes for is the statement's caller.
+- **No exception crosses** (R1, R2: the images' exception types are not each other's). The provider is `noexcept`
+  and catches everything; the consumer turns a `ComputeError` into its own exception:
+  - `DENIED`: the caller may not use the secret (or no statement runs);
+  - `INVALID_INPUT`: the input or context does not compute - one message for every cause (no oracle);
+  - `NOT_COMPUTED`: the param is not computed, the storage provides none, or does not serve now;
+  - `UNAVAILABLE`: what computes it cannot be reached now; may succeed later;
+  - `FAILED`: it will not work until an operator acts (the service refuses lastingly, or fails).
+- **No heap block crosses the images.** The request is the consumer's memory, read during the call; the value and the
+  error message are inline buffers in objects the consumer owns. (A Windows build links its runtime statically: a block
+  allocated by one image must not be freed by another.)
+- **The value** is secret material: a provider never logs it. The consumer keeps it for the statement that asked, and
+  no longer - reuse across statements is the provider's, which tells callers apart; a consumer cannot.
 - A mismatch: `Reach` returns null with the reason (R3). A consumer then fails closed - a param marked `computed` with
   no contract, or no provider, is an error, never a fall back to anything else. A provider whose `Reach` fails keeps
-  its own storage working for lookups and reports that it computes nothing.
+  its storage working for lookups and reports that it computes nothing.
 
 ### The charter (R6)
 
@@ -115,14 +155,17 @@ list `secret_*.hpp` beside `acl_*`, `tresor_*`, `mirror_*`. Namespace `duckdb::s
 
 - New contract, version 1; no other contract changes. `oidc/` is unchanged, so duckdb-acl need not take the tag for
   hugr-node's header check.
-- Tag v0.17.0. tresor (provider) and mssql-extension (consumer) take it; anyone else may stay on v0.16.0.
-- Checked against duckdb `v2.0.0` (d54cbbe), as the consumers build.
+- Tag v0.17.0, with its `docs/compatibility.md` rows (`secret_compute`, `SCMP`, 1, this repository; the others
+  unchanged). tresor (provider) and mssql-extension (consumer) take it; anyone else may stay on v0.16.0.
+- Checked against duckdb `v2.0.0` (d54cbbe), as the consumers build: `ObjectCacheEntry`'s `GetObjectType` and
+  `GetEstimatedCacheMemory` (both pure virtual there).
 
 ## Testing
 
 - `scripts/check_headers.sh`: the header alone, `-fsyntax-only`.
-- A unit test under `hooks/test` style: Reach from both sides in either order; a stamped mismatch; `Provide` twice
-  under one name (case differing too); `Compute` with no provider (`NOT_COMPUTED`); concurrent `Compute` while a
-  second storage is provided; `ComputedValue` zeroed on destruction and on `Clear`.
+- A unit test: Reach from both sides in either order; a stamped mismatch; `Provide` twice under one name (case
+  differing too); `Compute` with no provider (`NOT_COMPUTED`); concurrent `Compute` while a second storage is
+  provided; `ComputedValue` over capacity refused,
+  zeroed on destruction and on `Clear`; `ComputeError`'s message truncated, never past its buffer.
 - End to end in tresor (spec 048): a test-only consumer extension that knows nothing of tresor, built and loaded
   separately, so the call crosses two images.
