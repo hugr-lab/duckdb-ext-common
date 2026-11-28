@@ -16,7 +16,8 @@ Deeper research lives in the local, gitignored `design/` folder.
 - **R3/R4** — every shared object starts with `contract_magic` + `contract_version`; access only via
   `Reach()`; **any layout change bumps `CONTRACT_VERSION`** (comments don't). When in doubt, bump.
 - **R6** — a contract belongs to its producer (`acl_*` → duckdb-acl, `tresor_*` → tresor, `mirror_*` →
-  mirror). `hooks/` and `oidc/` change only through a spec here. **Parallel sessions stay in the
+  mirror). `hooks/`, `oidc/` and the neutral contracts (`secret_*`, spec 020) change only through a
+  spec here. **Parallel sessions stay in the
   directories they own.**
 - **R7/R8** — audit contracts never carry secrets, tokens, bearer handles, statement text or
   parameters; bounded metric attributes only; delivery never blocks the decision.
@@ -32,12 +33,14 @@ Deeper research lives in the local, gitignored `design/` folder.
 ```text
 hooks/        header-only base: stamped registry + Reach, sinks, delivery queue, counters/gauges,
               per-connection state helper                      (owner: through specs here)
-contracts/    acl_*.hpp (duckdb-acl), tresor_*.hpp (tresor), mirror_*.hpp (mirror)
+contracts/    acl_*.hpp (duckdb-acl), tresor_*.hpp (tresor), mirror_*.hpp (mirror), secret_*.hpp (neutral:
+              through specs here); test/ - their own tests
 oidc/         OIDC client core, duckdb-free: include/, src/, oidc.cmake (a source list), test/, fuzz/
               (owner: through specs here; spec 002 brought it from duckdb-acl)
 docs/         compatibility.md — per tag, every contract's version
 scripts/      check_headers.sh — every header compiles alone against a duckdb tree;
-              test_oidc.sh / fuzz_oidc.sh — the module's test and fuzzer against a duckdb tree
+              test_oidc.sh / fuzz_oidc.sh — the module's test and fuzzer against a duckdb tree;
+              test_hooks.sh / test_contracts.sh — the header-only tests
 specs/        one lightweight spec per change (see specs/README.md)
 design/       LOCAL, gitignored research scratch
 ```
@@ -47,6 +50,7 @@ design/       LOCAL, gitignored research scratch
 ```sh
 git clone --depth 1 --branch v2.0-cyanoptera https://github.com/duckdb/duckdb /tmp/duckdb   # or a consumer's duckdb/ submodule
 scripts/check_headers.sh /tmp/duckdb                   # every hooks/ and contracts/ header, alone, -fsyntax-only
+scripts/test_contracts.sh /tmp/duckdb                  # the contracts' own tests (secret_compute), header-only
 scripts/test_oidc.sh /tmp/duckdb                       # the OIDC core's test: the module + bundled third party, no built duckdb
 CXX=clang++ scripts/fuzz_oidc.sh /tmp/duckdb           # its parsers under libFuzzer (linux)
 find hooks contracts oidc \( -name '*.hpp' -o -name '*.cpp' \) | xargs clang-format --dry-run --Werror  # pin 11.0.1

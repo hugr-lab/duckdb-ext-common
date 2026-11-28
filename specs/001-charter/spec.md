@@ -73,7 +73,9 @@ contract it carries.
 
 **R6. Ownership.** A contract belongs to its **producer**: `acl_*` to duckdb-acl, `tresor_*` to tresor,
 `mirror_*` to mirror. A consumer asks the producer for a change. The generic bases (`hooks/`) and the
-shared modules (`oidc/`) change only through a spec in this repository. Sessions working in
+shared modules (`oidc/`) change only through a spec in this repository. A **neutral** contract - one no
+producer owns, any extension may provide or consume (`secret_*`) - belongs to this repository and changes
+only through a spec here, as `hooks/` (spec 020). Sessions working in
 parallel stay inside the directories they own.
 
 **R7. What an audit contract may carry.** Never secret material, credentials, tokens, bearer handles
