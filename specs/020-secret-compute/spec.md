@@ -48,6 +48,7 @@ struct ComputeRequest {
 	string param;   // the param that holds the reference ("private_key")
 	string input;   // bytes
 	unordered_map<string, string> context; // the operation's own keys ("thumbprint"); not secret
+	string operation; // the operation the consumer expects ("unwrap"); another named: NOT_COMPUTED. Empty: the value's
 };
 
 //! The computed bytes: inline (no heap block crosses the images), non-copyable, wiped (a volatile write) when

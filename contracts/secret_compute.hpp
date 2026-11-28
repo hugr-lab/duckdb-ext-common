@@ -13,7 +13,7 @@
 //   // a storage's extension, before it registers the storage `name` (and not at all when refused):
 //   if (!registry || !registry->Provide(name, provider)) { ... do not register ... }
 //   // a consumer, while its statement runs, with that statement's context:
-//   ComputeRequest request {entry.storage_mode, secret_name, "private_key", input, {{"thumbprint", tp}}};
+//   ComputeRequest request {entry.storage_mode, secret_name, "private_key", input, {{"thumbprint", tp}}, "unwrap"};
 //   ComputedValue value;   // inline, wiped when destroyed
 //   ComputeError error;
 //   if (!registry || !registry->Compute(context, request, value, error)) { ... error.kind, error.Message() ... }
@@ -74,6 +74,9 @@ struct ComputeRequest {
 	string input;
 	//! The operation's own keys ("thumbprint"); not secret.
 	unordered_map<string, string> context;
+	//! The operation the consumer expects ("unwrap"): a storage whose param now names another computes nothing
+	//! (NOT_COMPUTED). Empty: the one the param's value names.
+	string operation;
 };
 
 //! Wipes memory the compiler may not elide.
