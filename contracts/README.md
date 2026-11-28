@@ -2,7 +2,9 @@
 
 One header per contract, named for its producer: `acl_*.hpp` (duckdb-acl), `tresor_*.hpp` (tresor),
 `mirror_*.hpp` (mirror). Each carries its own magic and `CONTRACT_VERSION` (charter R3–R5) and is
-owned by its producer (R6): a consumer asks the producer for a change.
+owned by its producer (R6): a consumer asks the producer for a change. A neutral contract, `secret_*.hpp`,
+has no producer - any extension may provide or consume it - and changes only through a spec here (R6,
+spec 020). `test/` holds the contracts' own header-only tests (`scripts/test_contracts.sh`).
 
 Contents (charter, "Initial contents"):
 
@@ -12,5 +14,6 @@ Contents (charter, "Initial contents"):
 | `tresor_audit.hpp` | tresor | acl-otel | **spec 008** - magic `TRSA`, version 1, on `hooks/ext_hooks.hpp`: `TresorAuditEvent` (logins, secret lookups, refreshes, management, an acl session's delegation grant; with the statement's trace context) and `TresorAuditHooks` |
 | `acl_connection.hpp` | duckdb-acl | tresor | **spec 005** - magic `ACLC`, version 2 (spec 007: the publisher mark): `AclConnection` (the session of the running statement, per connection) and `AclSessionHooks` (session open/close observers) |
 | `acl_lineage_sources.hpp` | duckdb-acl (asks) | hugr_node (answers) | **spec 015** - magic `ACLS`, version 1: `AclLineageSources`, the registry of `LineageSourceProvider`s that name a source's datasets in lineage (a real address, a federated platform's namespace) |
+| `secret_compute.hpp` | neutral (any secret storage provides) | any extension (mssql-extension) | **spec 020** - magic `SCMP`, version 1: `SecretCompute`, the registry of `SecretComputeProvider`s by storage name - a storage computes a secret's param (`MARKER` "computed") from the consumer's input; inline `ComputedValue`/`ComputeError`, nothing throws across the images |
 
-Namespace: `duckdb::<producer>` (`duckdb::acl`, `duckdb::tresor`).
+Namespace: `duckdb::<producer>` (`duckdb::acl`, `duckdb::tresor`); a neutral contract's is its own (`duckdb::secret_compute`).

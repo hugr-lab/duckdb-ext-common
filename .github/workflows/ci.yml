@@ -59,6 +59,15 @@ jobs:
       # the delivery queue, counters and gauges every contract is built on (spec 008), on their own
       - name: The hooks test
         run: scripts/test_hooks.sh /tmp/duckdb build/hooks-test
+      # the contracts' own tests (spec 020: secret_compute's registry, value, error), plain and sanitized
+      - name: The contracts' tests
+        run: |
+          sudo sysctl -w vm.mmap_rnd_bits=28   # g++'s TSan on a 6.8 kernel
+          scripts/test_contracts.sh /tmp/duckdb build/contracts-test
+          OPT=-O2 scripts/test_contracts.sh /tmp/duckdb build/contracts-o2
+          CXXFLAGS="-fsanitize=thread -g" scripts/test_contracts.sh /tmp/duckdb build/contracts-tsan
+          CXXFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -g" \
+            scripts/test_contracts.sh /tmp/duckdb build/contracts-asan
 
   oidc:
     name: OIDC core test (${{ matrix.os }}, tls=${{ matrix.tls }}${{ matrix.no_builtin == '1' && ', no built-in client' || '' }})

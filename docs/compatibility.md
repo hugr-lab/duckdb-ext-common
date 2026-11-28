@@ -49,3 +49,8 @@ share has the same `CONTRACT_VERSION` in both.
 | v0.16.0 | `acl_connection` (unchanged) | `ACLC` | 2 | duckdb-acl | `v2.0.0` |
 | v0.16.0 | `acl_lineage_sources` (unchanged) | `ACLS` | 1 | duckdb-acl | `v2.0.0` |
 | v0.16.0 | `tresor_audit` (unchanged) | `TRSA` | 1 | tresor | `v2.0.0` |
+| v0.17.0 | `acl_audit` (unchanged) | `ACLA` | 3 | duckdb-acl | `v2.0.0` (spec 020: a new neutral contract; `oidc/` unchanged, so duckdb-acl need not take this tag) |
+| v0.17.0 | `acl_connection` (unchanged) | `ACLC` | 2 | duckdb-acl | `v2.0.0` |
+| v0.17.0 | `acl_lineage_sources` (unchanged) | `ACLS` | 1 | duckdb-acl | `v2.0.0` |
+| v0.17.0 | `secret_compute` (`contracts/secret_compute.hpp`, new) | `SCMP` | 1 | this repository (neutral, R6) | `v2.0.0` (spec 020) |
+| v0.17.0 | `tresor_audit` (unchanged) | `TRSA` | 1 | tresor | `v2.0.0` |

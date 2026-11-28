@@ -37,4 +37,4 @@ Research and thinking-out-loud live in the local, gitignored `design/` folder.
 | [017](017-device-pkce/spec.md) | PKCE on the device flow, where the issuer advertises S256 (Keycloak with PKCE enforced) | implemented |
 | [018](018-oidc-no-builtin/spec.md) | the OIDC core without its built-in client under wasm: no httplib, sockets, threads or OpenSSL | implemented |
 | [019](019-assertion-type/spec.md) | a client assertion's type - a JWT-SVID as jwt-spiffe (Keycloak's SPIFFE authentication; tresor spec 046) | implemented |
-| [020](020-secret-compute/spec.md) | secret_compute - a secret's storage computes a parameter from the consumer's input; a neutral contract (R6 amended; tresor spec 048, mssql spec 087) | draft |
+| [020](020-secret-compute/spec.md) | secret_compute - a secret's storage computes a parameter from the consumer's input; a neutral contract (R6 amended; tresor spec 048, mssql spec 087) | implemented |

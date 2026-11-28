@@ -36,11 +36,13 @@ namespace tresor {
 //!
 //! kinds (bounded): login, logout, lookup, refresh, write, drop, annotate, grant, revoke,
 //!                  session_grant (a delegation grant for an acl session: detail = obtained / failed /
-//!                  revoked / rejected / expired)
+//!                  revoked / rejected / expired), mint (a computed param, tresor spec 048: detail = the param and
+//!                  `sha256:<the input's>`, never the input or the value)
 //! outcome (bounded): ok, none (nothing to do: an IF [NOT] EXISTS write or drop that changed nothing), denied,
 //!                  error
 //! reason_code (bounded, on denied/error): no_verb, not_found, actor_not_allowed, mint_refused,
-//!                  unauthenticated, service_unavailable, transport, invalid, no_grant, other
+//!                  unauthenticated, service_unavailable, transport, invalid, no_grant, invalid_input,
+//!                  rate_limited, other
 struct TresorAuditEvent {
 	int64_t ts_us = 0; // when it ended (unix microseconds)
 	int64_t seq = 0;   // per instance, increasing, in delivery order

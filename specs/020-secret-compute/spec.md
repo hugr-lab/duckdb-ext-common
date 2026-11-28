@@ -1,6 +1,6 @@
 # Spec 020: secret_compute - a secret's storage computes a parameter from the consumer's input
 
-- **Status**: draft
+- **Status**: implemented (2026-11-28, v0.17.0)
 - **Date**: 2026-11-28
 - **Author**: hugr lab
 - **Consumer side**: tresor spec 048 (the first provider: a mint at its secrets service); mssql-extension spec 087
@@ -55,7 +55,7 @@ struct ComputeRequest {
 class ComputedValue {
 public:
 	static constexpr idx_t CAPACITY = 512;
-	ComputedValue() = default;
+	ComputedValue(); // zeroed
 	ComputedValue(const ComputedValue &) = delete;
 	ComputedValue &operator=(const ComputedValue &) = delete;
 	~ComputedValue(); // Clear()
@@ -76,6 +76,7 @@ struct ComputeError {
 	static constexpr idx_t CAPACITY = 512;
 	ComputeErrorKind kind = ComputeErrorKind::NONE;
 	void Set(ComputeErrorKind kind, const string &message);
+	void Set(ComputeErrorKind kind, const char *message) noexcept; // allocates nothing; cut on a UTF-8 boundary
 	string Message() const; // built in the caller's image
 private:
 	char message[CAPACITY] = {};
@@ -98,16 +99,18 @@ public:
 	string GetObjectType() override;
 	optional_idx GetEstimatedCacheMemory() const override; // optional_idx(): never evicted
 	static shared_ptr<SecretCompute> Reach(ObjectCache &cache, string &why);
+	static shared_ptr<SecretCompute> Checked(shared_ptr<SecretCompute> registry, string &why); // Reach's check
 
 	//! Virtual, as the destructor: every call runs the code of the image that created the registry, so its map is
 	//! allocated and freed by one image only (a Windows build links its runtime statically).
 	~SecretCompute() override;
-	//! A storage's extension, when it registers the storage `name` with the secret manager: provide for it.
-	//! False when the name is provided already.
-	virtual bool Provide(const string &name, shared_ptr<SecretComputeProvider> provider);
-	//! The consumer. False with `error` set: NOT_COMPUTED when no provider holds the storage.
+	//! A storage's extension, before it registers the storage `name` with the secret manager: provide for it.
+	//! False when the name is provided already, or the provider is null.
+	virtual bool Provide(const string &name, shared_ptr<SecretComputeProvider> provider) noexcept;
+	//! The consumer. False with `error` set: NOT_COMPUTED when no provider holds the storage; FAILED when the
+	//! provider says it computed but left the value empty.
 	virtual bool Compute(ClientContext &context, const ComputeRequest &request, ComputedValue &out,
-	                     ComputeError &error);
+	                     ComputeError &error) noexcept;
 };
 
 } // namespace secret_compute
@@ -174,9 +177,14 @@ list `secret_*.hpp` beside `acl_*`, `tresor_*`, `mirror_*`. Namespace `duckdb::s
 ## Testing
 
 - `scripts/check_headers.sh`: the header alone, `-fsyntax-only`.
-- A unit test: Reach from both sides in either order; a stamped mismatch; `Provide` twice under one name (case
-  differing too); `Compute` with no provider (`NOT_COMPUTED`); concurrent `Compute` while a second storage is
-  provided; `ComputedValue` over capacity refused,
-  zeroed on destruction and on `Clear`; `ComputeError`'s message truncated, never past its buffer.
+- `contracts/test/test_secret_compute.cpp` (`scripts/test_contracts.sh`; CI plain, under TSan and under
+  ASan+UBSan): Reach from both sides in either order, another object under the key; a stamped mismatch
+  (`Checked`); `Provide` twice under one name (case differing too), a null provider; routing; `Compute` with no
+  provider (`NOT_COMPUTED`, the value cleared), a provider's refusal passed as is, a provider failing without a
+  kind (`FAILED`); concurrent `Compute` while other storages are provided; `ComputedValue` at and over capacity,
+  zeroed on destruction and on `Clear`; `ComputeError`'s message truncated within its buffer. Header-only, as the
+  hooks test: no duckdb library is linked - a never-evicted entry never touches the cache's buffer pool, and the
+  registry hands the context to the provider untouched, so both are references to storage nothing reads (the few
+  out-of-line pieces the templates name are defined in the test, aborting).
 - End to end in tresor (spec 048): a test-only consumer extension that knows nothing of tresor, built and loaded
   separately, so the call crosses two images.
