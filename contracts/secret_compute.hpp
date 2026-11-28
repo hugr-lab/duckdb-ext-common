@@ -142,9 +142,22 @@ struct ComputeError {
 	ComputeErrorKind kind = ComputeErrorKind::NONE;
 
 	void Set(ComputeErrorKind error_kind, const string &text) {
+		Set(error_kind, text.data(), text.size());
+	}
+	//! Allocates nothing: what a failure under memory pressure reports with.
+	void Set(ComputeErrorKind error_kind, const char *text) noexcept {
+		Set(error_kind, text, std::strlen(text));
+	}
+	void Set(ComputeErrorKind error_kind, const char *text, idx_t text_size) noexcept {
 		kind = error_kind;
-		auto length = MinValue<idx_t>(text.size(), CAPACITY - 1);
-		std::memcpy(message, text.data(), length);
+		auto length = text_size < CAPACITY ? text_size : CAPACITY - 1;
+		// truncated on a character's boundary: the consumer puts the message into its own (UTF-8) exception
+		if (length < text_size) {
+			while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80) {
+				length--;
+			}
+		}
+		std::memcpy(message, text, length);
 		message[length] = '\0';
 	}
 	//! Built in the caller's image.
@@ -171,8 +184,12 @@ public:
 	int32_t contract_magic = SecretComputeContract::MAGIC;
 	int32_t contract_version = SecretComputeContract::VERSION;
 
+	//! Short enough for every standard library's inline string (15 bytes): the cache's inline code, in the caller's
+	//! image, frees the string the creator's GetObjectType built - with no heap block, nothing crosses.
+	static constexpr const char *OBJECT_TYPE = "secret_compute";
 	static string ObjectType() {
-		return "secret_compute";
+		static_assert(sizeof("secret_compute") - 1 <= 15, "the object type must fit an inline string");
+		return OBJECT_TYPE;
 	}
 	string GetObjectType() override {
 		return ObjectType();
@@ -209,7 +226,7 @@ public:
 
 	//! A storage's extension, before it registers the storage `name` with the secret manager: provide for
 	//! it. False when the name (compared case-insensitively) is provided already, or the provider is null.
-	virtual bool Provide(const string &name, shared_ptr<SecretComputeProvider> provider) {
+	virtual bool Provide(const string &name, shared_ptr<SecretComputeProvider> provider) noexcept {
 		try {
 			if (!provider) {
 				return false;
@@ -227,37 +244,45 @@ public:
 	}
 
 	//! The consumer's call, while its statement runs, with that statement's context. False with `error`
-	//! set: NOT_COMPUTED when no provider holds the storage.
+	//! set: NOT_COMPUTED when no provider holds the storage; FAILED when the provider computed nothing.
 	virtual bool Compute(ClientContext &context, const ComputeRequest &request, ComputedValue &out,
-	                     ComputeError &error) {
+	                     ComputeError &error) noexcept {
 		out.Clear();
 		error = ComputeError();
-		shared_ptr<SecretComputeProvider> provider;
 		try {
-			auto key = Key(request.storage);
-			std::lock_guard<std::mutex> guard(lock);
-			auto it = providers.find(key);
-			if (it != providers.end()) {
-				provider = it->second;
+			shared_ptr<SecretComputeProvider> provider;
+			{
+				auto key = Key(request.storage);
+				std::lock_guard<std::mutex> guard(lock);
+				auto it = providers.find(key);
+				if (it != providers.end()) {
+					provider = it->second;
+				}
 			}
+			if (!provider) {
+				error.Set(ComputeErrorKind::NOT_COMPUTED,
+				          "no secret storage named '" + request.storage + "' computes a parameter");
+				return false;
+			}
+			if (provider->Compute(context, request, out, error)) {
+				if (out.Size() == 0) {
+					error.Set(ComputeErrorKind::FAILED,
+					          "the secret storage '" + request.storage + "' computed an empty value");
+					return false;
+				}
+				error = ComputeError();
+				return true;
+			}
+			out.Clear();
+			if (error.kind == ComputeErrorKind::NONE) {
+				error.Set(ComputeErrorKind::FAILED, "the secret storage '" + request.storage + "' failed to compute");
+			}
+			return false;
 		} catch (...) {
+			out.Clear();
 			error.Set(ComputeErrorKind::FAILED, "the secret_compute registry failed");
 			return false;
 		}
-		if (!provider) {
-			error.Set(ComputeErrorKind::NOT_COMPUTED,
-			          "no secret storage named '" + request.storage + "' computes a parameter");
-			return false;
-		}
-		if (provider->Compute(context, request, out, error)) {
-			error = ComputeError();
-			return true;
-		}
-		out.Clear();
-		if (error.kind == ComputeErrorKind::NONE) {
-			error.Set(ComputeErrorKind::FAILED, "the secret storage '" + request.storage + "' failed to compute");
-		}
-		return false;
 	}
 
 private:

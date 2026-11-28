@@ -70,6 +70,13 @@ struct Silent : SecretComputeProvider {
 	}
 };
 
+//! Says it computed, and computed nothing.
+struct Empty : SecretComputeProvider {
+	bool Compute(ClientContext &, const ComputeRequest &, ComputedValue &, ComputeError &) noexcept override {
+		return true;
+	}
+};
+
 struct Other : ObjectCacheEntry {
 	static string ObjectType() {
 		return "secret_compute";
@@ -153,6 +160,14 @@ int main() {
 		corp->fail = ComputeErrorKind::NONE;
 	}
 	{
+		Check(provider_side->Provide("empty", make_shared_ptr<Empty>()), "a storage computing nothing provided");
+		ComputeRequest request {"empty", "s", "unwrap", "abc", {}};
+		ComputedValue value;
+		ComputeError error;
+		bool ok = consumer_side->Compute(context, request, value, error);
+		Check(!ok && error.kind == ComputeErrorKind::FAILED, "success with an empty value: FAILED");
+	}
+	{
 		Check(provider_side->Provide("quiet", make_shared_ptr<Silent>()), "a second storage provided");
 		ComputeRequest request {"quiet", "s", "unwrap", "abc", {}};
 		ComputedValue value;
@@ -218,6 +233,10 @@ int main() {
 		string longer(ComputeError::CAPACITY * 2, 'm');
 		error.Set(ComputeErrorKind::FAILED, longer);
 		Check(error.Message().size() == ComputeError::CAPACITY - 1, "a long message truncated within its buffer");
+		string accented(ComputeError::CAPACITY - 2, 'm');
+		accented += "\xc3\xa9\xc3\xa9"; // é é across the cut
+		error.Set(ComputeErrorKind::FAILED, accented);
+		Check(error.Message().size() == ComputeError::CAPACITY - 2, "truncated on a character's boundary");
 		error.Set(ComputeErrorKind::DENIED, "short");
 		Check(error.Message() == "short" && error.kind == ComputeErrorKind::DENIED, "a message replaced");
 	}

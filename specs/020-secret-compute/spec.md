@@ -55,7 +55,7 @@ struct ComputeRequest {
 class ComputedValue {
 public:
 	static constexpr idx_t CAPACITY = 512;
-	ComputedValue() = default;
+	ComputedValue(); // zeroed
 	ComputedValue(const ComputedValue &) = delete;
 	ComputedValue &operator=(const ComputedValue &) = delete;
 	~ComputedValue(); // Clear()
@@ -76,6 +76,7 @@ struct ComputeError {
 	static constexpr idx_t CAPACITY = 512;
 	ComputeErrorKind kind = ComputeErrorKind::NONE;
 	void Set(ComputeErrorKind kind, const string &message);
+	void Set(ComputeErrorKind kind, const char *message) noexcept; // allocates nothing; cut on a UTF-8 boundary
 	string Message() const; // built in the caller's image
 private:
 	char message[CAPACITY] = {};
@@ -103,12 +104,13 @@ public:
 	//! Virtual, as the destructor: every call runs the code of the image that created the registry, so its map is
 	//! allocated and freed by one image only (a Windows build links its runtime statically).
 	~SecretCompute() override;
-	//! A storage's extension, when it registers the storage `name` with the secret manager: provide for it.
-	//! False when the name is provided already.
-	virtual bool Provide(const string &name, shared_ptr<SecretComputeProvider> provider);
-	//! The consumer. False with `error` set: NOT_COMPUTED when no provider holds the storage.
+	//! A storage's extension, before it registers the storage `name` with the secret manager: provide for it.
+	//! False when the name is provided already, or the provider is null.
+	virtual bool Provide(const string &name, shared_ptr<SecretComputeProvider> provider) noexcept;
+	//! The consumer. False with `error` set: NOT_COMPUTED when no provider holds the storage; FAILED when the
+	//! provider says it computed but left the value empty.
 	virtual bool Compute(ClientContext &context, const ComputeRequest &request, ComputedValue &out,
-	                     ComputeError &error);
+	                     ComputeError &error) noexcept;
 };
 
 } // namespace secret_compute
