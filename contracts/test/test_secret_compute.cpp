@@ -100,14 +100,14 @@ int main() {
 	auto &context = *reinterpret_cast<ClientContext *>(context_storage);
 
 	// a computed param holds its service's reference
-	Check(IsComputed("unwrap", "mint+unwrap://key/backup_keys") && IsComputed("unwrap", "mint+unwrap://azkv/v/k"),
-	      "the reference to the param's own operation is computed");
-	Check(!IsComputed("unwrap", "mint+login://idp") && !IsComputed("password", "mint+unwrap://key/k") &&
-	          !IsComputed("unwrap", "mint+unwrap:/x") && !IsComputed("unwrap", "mint+") &&
-	          !IsComputed("unwrap", "computed") && !IsComputed("unwrap", "") && !IsComputed("", "mint+://x") &&
-	          !IsComputed("unwrap", "MINT+UNWRAP://x") && !IsComputed("unwrap", " mint+unwrap://x") &&
-	          !IsComputed("unwrap", "ref+azkv://v/s"),
-	      "a generated param's reference, another param's, or anything else is a value");
+	Check(IsComputed("mint+unwrap://key/backup_keys", "unwrap") && IsComputed("mint+unwrap://azkv/v/k", "unwrap"),
+	      "the reference to the expected operation is computed");
+	Check(!IsComputed("mint+login://idp", "unwrap") && !IsComputed("mint+unwrap:/x", "unwrap") &&
+	          !IsComputed("mint+", "unwrap") && !IsComputed("computed", "unwrap") && !IsComputed("", "unwrap") &&
+	          !IsComputed("mint+://x", "") && !IsComputed("MINT+UNWRAP://x", "unwrap") &&
+	          !IsComputed(" mint+unwrap://x", "unwrap") && !IsComputed("ref+azkv://v/s", "unwrap") &&
+	          !IsComputed("-----BEGIN PRIVATE KEY-----", "unwrap"),
+	      "another operation's reference, a key, or anything else is a value");
 
 	ObjectCache cache(pool);
 	string why;

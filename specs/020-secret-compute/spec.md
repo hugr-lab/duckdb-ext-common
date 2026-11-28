@@ -38,9 +38,8 @@ struct SecretComputeContract {
 	static constexpr int32_t VERSION = 1;
 };
 
-//! A param its storage computes holds the service's reference to the operation of its own name,
-//! `mint+<param>://...` (`unwrap` -> `mint+unwrap://...`); not redacted.
-inline bool IsComputed(const string &param, const string &value);
+//! Whether a param's value is the service's reference to `operation` (lower case), `mint+<operation>://...`.
+inline bool IsComputed(const string &value, const string &operation);
 
 //! What the consumer asks. Its own memory, read by the provider during the call only.
 struct ComputeRequest {
@@ -169,9 +168,10 @@ list `secret_*.hpp` beside `acl_*`, `tresor_*`, `mirror_*`. Namespace `duckdb::s
 ## Amended before any release (2026-11-28)
 
 The separate marker `MARKER = "computed"` is gone. A param its storage computes keeps the service's own reference as
-its value: the reference to the operation of the param's own name, `mint+<param>://...` (tresor specs/050), and
-`IsComputed(param, value)` tells a consumer so. A generated param's reference (`mint+login://...`, resolved by the
-service) is never one.
+its value: the reference to the operation that computes it, `mint+<operation>://...` - a backup key's
+`private_key = 'mint+unwrap://...'` (tresor specs/050) - and `IsComputed(value, "unwrap")` tells a consumer so. The
+consumer asks for the operation it expects, so a generated param's reference (`mint+login://...`, resolved by the
+service) never reads as it.
 - A secret read back and written again keeps the reference, so the marker can no longer replace it.
 - There is nothing for a service or a client to refuse by value.
 
