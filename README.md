@@ -63,6 +63,10 @@ over:
 
 [docs/compatibility.md](docs/compatibility.md) — per tag, the version of every contract it carries.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md): issues first for larger changes, and every commit signed off (DCO).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

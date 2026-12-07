@@ -74,3 +74,5 @@ dangles in a checkout without submodules).
   consumer's repository.
 - A change a consumer's release depends on gets a tag, and `docs/compatibility.md` a row.
 - Do not commit `design/`; do not push without being asked.
+- Contributions: the DCO check (`.github/workflows/dco.yml`, `CONTRIBUTING.md`) fails an outside PR whose commits
+  lack `Signed-off-by`; the maintainer's and bots' PRs are exempt.
