@@ -30,6 +30,16 @@
 //      token nor hands it anywhere else. OnSessionClose follows exactly once for every session
 //      OnSessionOpen was called for, whatever ended it.
 //
+//   3. The statement's trace (spec 021): on the same AclConnection, the trace context of the statement
+//      running now - with or without a session. acl publishes it for every statement it decides, and
+//      around its own work for that statement on an internal connection (a native user's write into
+//      the secrets service). A reader sends it on (a header, an event) and grants nothing on it:
+//
+//        AclStatementTrace trace;
+//        if (state && state->CurrentTrace(trace)) { ... traceparent / correlation_id ... }
+//
+//      When the caller sent no traceparent, acl mints one (random ids, flags 00) and marks it `minted`.
+//
 // Everything is header-only, reached by name, and stamped (charter R1-R3): both objects carry
 // AclConnectionContract::MAGIC ("ACLC") and ::VERSION as their first members, and only Reach() hands
 // one out. Bump the version on any change to what this header lays out - AclSessionView, Principal
@@ -64,7 +74,8 @@ namespace acl {
 //! The magic and version both objects of this contract are stamped with (R3).
 struct AclConnectionContract {
 	static constexpr int32_t MAGIC = 0x41434C43; // "ACLC"
-	static constexpr int32_t VERSION = 2;        // 1: spec 005 (acl 078); 2: spec 007 - the publisher mark
+	// 1: spec 005 (acl 078); 2: spec 007 - the publisher mark; 3: spec 021 - the statement's trace
+	static constexpr int32_t VERSION = 3;
 };
 
 //! A session as a statement runs under it. Never its handle: the handle is a bearer credential.
@@ -79,9 +90,22 @@ struct AclSessionView {
 	//! When it opened, and its token's `exp` (0 = none), in unix seconds.
 	int64_t opened_at = 0;
 	int64_t expires_at = 0;
-	//! The statement's trace markers (acl spec 069), as the audit events carry them; may be empty.
+	//! The statement's trace markers (acl spec 069), as the audit events carry them; may be empty. Since
+	//! spec 021 the same effective trace AclConnection::CurrentTrace answers, a minted one included.
 	string correlation_id;
 	string traceparent;
+};
+
+//! A statement's trace context (spec 021): what acl took from the caller - the TRACE / PARENT prefix
+//! markers, a door's `traceparent` / `x-correlation-id` - or a traceparent acl made when the caller sent
+//! none. Never a credential: no claim value, handle or statement text goes into it.
+struct AclStatementTrace {
+	//! W3C trace context, version 00, well-formed as acl checked it; '' none
+	string traceparent;
+	//! The correlation id (acl spec 069's TRACE marker, a door's x-correlation-id); '' none
+	string correlation_id;
+	//! acl made `traceparent` because the caller sent none: random trace and span ids, flags 00
+	bool minted = false;
 };
 
 //! Per connection (`context.registered_state`, key StateKey()): the session the connection's
@@ -133,17 +157,40 @@ public:
 		active = true;
 	}
 
-	//! acl's, at the statement's QueryEnd (and at any QueryBegin with no session).
+	//! The trace of the statement running now (spec 021): true and `out` filled, or false - nothing
+	//! published. A statement under a session publishes both; one with no session the trace alone.
+	bool CurrentTrace(AclStatementTrace &out) const {
+		std::lock_guard<std::mutex> guard(lock);
+		if (!traced) {
+			return false;
+		}
+		out = trace;
+		return true;
+	}
+
+	//! acl's, at the statement's QueryBegin and around its own work for that statement (spec 021).
+	void PublishTrace(AclStatementTrace statement_trace) {
+		std::lock_guard<std::mutex> guard(lock);
+		trace = std::move(statement_trace);
+		traced = true;
+	}
+
+	//! acl's, at the statement's QueryEnd (and at any QueryBegin with no session): the session and the
+	//! trace both go.
 	void Withdraw() {
 		std::lock_guard<std::mutex> guard(lock);
 		view = AclSessionView();
 		active = false;
+		trace = AclStatementTrace();
+		traced = false;
 	}
 
 private:
 	mutable std::mutex lock;
 	bool active = false;
 	AclSessionView view;
+	bool traced = false;
+	AclStatementTrace trace;
 };
 
 //! What an observer learns when a session opens (the token comes beside it, by reference).
