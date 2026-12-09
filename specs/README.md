@@ -38,3 +38,4 @@ Research and thinking-out-loud live in the local, gitignored `design/` folder.
 | [018](018-oidc-no-builtin/spec.md) | the OIDC core without its built-in client under wasm: no httplib, sockets, threads or OpenSSL | implemented |
 | [019](019-assertion-type/spec.md) | a client assertion's type - a JWT-SVID as jwt-spiffe (Keycloak's SPIFFE authentication; tresor spec 046) | implemented |
 | [020](020-secret-compute/spec.md) | secret_compute - a secret's storage computes a parameter from the consumer's input; a neutral contract (R6 amended; tresor spec 048, mssql spec 087) | implemented |
+| [021](021-acl-statement-trace/spec.md) | the statement's trace on the connection (ACLC 3) and a minted trace on the audit event (ACLA 4) - one trace from acl to tresor-server (duckdb-acl spec 204, tresor spec 054) | accepted |

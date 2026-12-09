@@ -277,11 +277,12 @@ struct AuditEvent {
 	string reason;      // denied: our refusal text, prefix included
 	string correlation_id;
 	string traceparent;
-	int64_t rewrite_us = -1;  // decisions: the decision's own cost
-	int64_t rows = -1;        // ingest: rows written by the completed drain
-	int64_t duration_us = -1; // session close: how long it lived
-	string detail;            // policy / keys / session: reloaded, source_error, refreshed, refresh_failed,
-	                          // client, idle, expired, killed, door_stopped
+	bool trace_minted = false; // spec 021: acl made `traceparent` - the caller sent none (flags 00)
+	int64_t rewrite_us = -1;   // decisions: the decision's own cost
+	int64_t rows = -1;         // ingest: rows written by the completed drain
+	int64_t duration_us = -1;  // session close: how long it lived
+	string detail;             // policy / keys / session: reloaded, source_error, refreshed, refresh_failed,
+	                           // client, idle, expired, killed, door_stopped
 	//! spec 074, kind `profile`: the execution of a decided statement, emitted when it ends. Every
 	//! number is duckdb's own measure (see the spec for what each one is and is not); the tree and
 	//! the rollup carry names of attached catalogs and operator types, never text of the statement.
@@ -493,7 +494,8 @@ public:
 	//! says "stamped at all" (a registry created by a build from before the stamp has other bytes
 	//! here), then the version.
 	static constexpr int32_t CONTRACT_MAGIC = 0x41434C41; // "ACLA"
-	static constexpr int32_t CONTRACT_VERSION = 3; // 2: spec 074 - the profile event, ProfileFor; 3: spec 014 - lineage
+	// 2: spec 074 - the profile event, ProfileFor; 3: spec 014 - lineage; 4: spec 021 - a minted trace
+	static constexpr int32_t CONTRACT_VERSION = 4;
 	int32_t contract_magic = CONTRACT_MAGIC;
 	int32_t contract_version = CONTRACT_VERSION;
 
