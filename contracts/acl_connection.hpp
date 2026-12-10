@@ -40,6 +40,13 @@
 //
 //      When the caller sent no traceparent, acl mints one (random ids, flags 00) and marks it `minted`.
 //
+//   4. The user's context (spec 022): a session published on a connection names who runs the statement. Its
+//      `user_context` says whose secrets read it: true only on a connection acl made for a call that is to use
+//      the user's own secrets (duckdb-acl spec 207) - there a service acting for sessions resolves the
+//      session's secrets; elsewhere (a door's connection, a session's statement) the node's:
+//
+//        if (state && state->Current(view) && view.user_context) { ... the user's secrets ... }
+//
 // Everything is header-only, reached by name, and stamped (charter R1-R3): both objects carry
 // AclConnectionContract::MAGIC ("ACLC") and ::VERSION as their first members, and only Reach() hands
 // one out. Bump the version on any change to what this header lays out - AclSessionView, Principal
@@ -74,8 +81,9 @@ namespace acl {
 //! The magic and version both objects of this contract are stamped with (R3).
 struct AclConnectionContract {
 	static constexpr int32_t MAGIC = 0x41434C43; // "ACLC"
-	// 1: spec 005 (acl 078); 2: spec 007 - the publisher mark; 3: spec 021 - the statement's trace
-	static constexpr int32_t VERSION = 3;
+	// 1: spec 005 (acl 078); 2: spec 007 - the publisher mark; 3: spec 021 - the statement's trace;
+	// 4: spec 022 - the user's context
+	static constexpr int32_t VERSION = 4;
 };
 
 //! A session as a statement runs under it. Never its handle: the handle is a bearer credential.
@@ -94,6 +102,11 @@ struct AclSessionView {
 	//! spec 021 the same effective trace AclConnection::CurrentTrace answers, a minted one included.
 	string correlation_id;
 	string traceparent;
+	//! Spec 022: the statement runs in the user's context - on a connection acl made for a call that is to use
+	//! the user's own secrets (duckdb-acl spec 207), and only there. A service acting for sessions resolves the
+	//! session's secrets for it; on any other connection (a door's, the session's own) the session is published
+	//! for who runs the statement, not for whose secrets read it.
+	bool user_context = false;
 };
 
 //! A statement's trace context (spec 021): what acl took from the caller - the TRACE / PARENT prefix
