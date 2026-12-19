@@ -15,6 +15,24 @@
 namespace duckdb {
 namespace acl {
 
+//! Spec 023: who acts for a principal - the session of a service's pool that runs this principal's statement over
+//! its own channel (duckdb-acl spec 223). Empty when the principal acts for itself. Never a claim value or a handle.
+struct Actor {
+	//! The pool principal's subject within its issuer
+	string subject;
+	//! The issuer that vouched for it
+	string issuer;
+	//! The client its token was issued to (azp, else client_id), when the token names one
+	string client;
+	//! The pool principal's roles
+	vector<string> roles;
+	//! The pool session's ops id - never its handle
+	string session;
+	bool Empty() const {
+		return session.empty();
+	}
+};
+
 struct Principal {
 	//! The token's subject within its issuer (spec 050 F5): part of a principal's identity, so two
 	//! users sharing roles+claims are not one session. Empty for the ROLE form and the dev stub.
@@ -40,6 +58,8 @@ struct Principal {
 	//! The ops id of that session (never the handle), for what a statement records about it - the
 	//! trace it SETs (spec 069). Empty off a session.
 	string session;
+	//! Spec 023: who acts for this principal - a service's pool (duckdb-acl spec 223); empty when it acts for itself
+	Actor actor;
 };
 
 } // namespace acl

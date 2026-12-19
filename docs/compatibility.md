@@ -64,3 +64,8 @@ share has the same `CONTRACT_VERSION` in both.
 | v0.19.0 | `acl_lineage_sources` (unchanged) | `ACLS` | 1 | duckdb-acl | `v2.0.1` |
 | v0.19.0 | `secret_compute` (unchanged) | `SCMP` | 1 | this repository (neutral, R6) | `v2.0.1` |
 | v0.19.0 | `tresor_audit` (unchanged) | `TRSA` | 1 | tresor | `v2.0.1` |
+| v0.20.0 | `acl_audit` | `ACLA` | 5 | duckdb-acl | `v2.0.1` (spec 023: `Principal::actor`) |
+| v0.20.0 | `acl_connection` | `ACLC` | 5 | duckdb-acl | `v2.0.1` (spec 023: `Principal::actor`, `AclSessionView::statement`) |
+| v0.20.0 | `acl_lineage_sources` (unchanged) | `ACLS` | 1 | duckdb-acl | `v2.0.1` |
+| v0.20.0 | `secret_compute` (unchanged) | `SCMP` | 1 | this repository (neutral, R6) | `v2.0.1` |
+| v0.20.0 | `tresor_audit` | `TRSA` | 2 | tresor | `v2.0.1` (spec 023 / tresor spec 061: `actor`, `actor_session`) |
