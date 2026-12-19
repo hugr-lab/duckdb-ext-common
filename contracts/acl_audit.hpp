@@ -494,8 +494,9 @@ public:
 	//! says "stamped at all" (a registry created by a build from before the stamp has other bytes
 	//! here), then the version.
 	static constexpr int32_t CONTRACT_MAGIC = 0x41434C41; // "ACLA"
-	// 2: spec 074 - the profile event, ProfileFor; 3: spec 014 - lineage; 4: spec 021 - a minted trace
-	static constexpr int32_t CONTRACT_VERSION = 4;
+	// 2: spec 074 - the profile event, ProfileFor; 3: spec 014 - lineage; 4: spec 021 - a minted trace;
+	// 5: spec 023 - Principal::actor
+	static constexpr int32_t CONTRACT_VERSION = 5;
 	int32_t contract_magic = CONTRACT_MAGIC;
 	int32_t contract_version = CONTRACT_VERSION;
 

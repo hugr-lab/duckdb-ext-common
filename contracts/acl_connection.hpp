@@ -82,8 +82,8 @@ namespace acl {
 struct AclConnectionContract {
 	static constexpr int32_t MAGIC = 0x41434C43; // "ACLC"
 	// 1: spec 005 (acl 078); 2: spec 007 - the publisher mark; 3: spec 021 - the statement's trace;
-	// 4: spec 022 - the user's context
-	static constexpr int32_t VERSION = 4;
+	// 4: spec 022 - the user's context; 5: spec 023 - the actor (Principal::actor), the statement's id
+	static constexpr int32_t VERSION = 5;
 };
 
 //! A session as a statement runs under it. Never its handle: the handle is a bearer credential.
@@ -107,6 +107,11 @@ struct AclSessionView {
 	//! session's secrets for it; on any other connection (a door's, the session's own) the session is published
 	//! for who runs the statement, not for whose secrets read it.
 	bool user_context = false;
+	//! Spec 023: acl's id of the decided statement this work is part of - the same on every connection the statement's
+	//! work runs on (a user call's bind and execution, a scalar call per chunk, a call script); increasing per
+	//! instance, never reused; 0 = none. A consumer that keeps something per statement keys it by (session_id,
+	//! statement): one statement runs many queries.
+	int64_t statement = 0;
 };
 
 //! A statement's trace context (spec 021): what acl took from the caller - the TRACE / PARENT prefix

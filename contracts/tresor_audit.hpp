@@ -61,7 +61,11 @@ struct TresorAuditEvent {
 	//! duckdb-acl node under a session, the session's user (acl's principal subject) - never a handle.
 	string principal;
 	string user;
-	string acl_session;    // acl's session ops id; empty off a session
+	string acl_session; // acl's session ops id; empty off a session
+	//! Spec 023 / tresor spec 061: on a session a service's pool acts in (duckdb-acl spec 223), the pool's principal
+	//! (`subject:<issuer>|<sub>`, as `principal` names a login) and the pool session's ops id; empty otherwise
+	string actor;
+	string actor_session;
 	string correlation_id; // the statement's, as acl publishes it
 	string traceparent;    // the statement's W3C trace context, as acl publishes it
 
@@ -75,7 +79,8 @@ struct TresorAuditEvent {
 };
 
 //! The registry: sinks, counters (bounded attributes only: kind, outcome, cached) and gauges.
-class TresorAuditHooks : public ext_common::Registry<TresorAuditEvent, 0x54525341 /* "TRSA" */, 1> {
+// 1: specs 008 (hooks), 2: spec 023 - the actor (tresor spec 061)
+class TresorAuditHooks : public ext_common::Registry<TresorAuditEvent, 0x54525341 /* "TRSA" */, 2> {
 public:
 	static string ObjectType() {
 		return "tresor_audit_hooks";

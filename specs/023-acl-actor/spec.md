@@ -1,6 +1,6 @@
 # Spec 023: who acts for a principal (ACLA 5, ACLC 5, TRSA 2)
 
-- **Status**: draft
+- **Status**: implemented (accepted 2026-12-19; tag v0.20.0 on the owner's word)
 - **Date**: 2026-12-19
 - **Author**: hugr lab (the duckdb-acl session; duckdb-acl spec 223)
 - **Consumer side**: duckdb-acl spec 223 (the producer: a service's pool acts for its users); tresor spec 061 (an
