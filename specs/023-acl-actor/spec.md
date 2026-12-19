@@ -62,10 +62,11 @@ struct Principal {
 
 ### What it means
 
-- acl sets `actor` only on a session it opened for a pool's call (duckdb-acl spec 223), from the pool session it
-  verified - never from a value a client wrote. Every statement of that session carries it: its audit events, the
-  session view published on its connections (a call's connection in the user's context too, ACLC 4's
-  `user_context`), and the session's open notice to the observers.
+- acl sets `actor` only on a statement a pool's call runs as its user, and on the record acl keeps for that user of
+  the pool session (duckdb-acl spec 223: an **acting session** - a session record with no connection of its own),
+  from the pool session it verified - never from a value a client wrote. Its audit events, the session view
+  published for the statement (on the pool's connection, and on a user call's connection - ACLC 4's
+  `user_context`), and the record's open notice to the observers carry it.
 - A consumer reads `principal.actor.Empty()`: empty - the principal's own session, as before; set - a session a pool
   acts in.
 - **tresor** (spec 061): delegation as for the user's own session (the observer gets the user's token at the open);
