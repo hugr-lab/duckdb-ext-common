@@ -50,13 +50,29 @@ struct Principal {
 };
 ```
 
+`contracts/acl_connection.hpp`:
+
+```cpp
+struct AclSessionView {
+	...
+	bool user_context = false;
+	//! spec 023: acl's id of the decided statement this work is part of - the same on every connection the
+	//! statement's work runs on (a user call's bind and execution, a scalar call per chunk, a call script);
+	//! increasing per instance, never reused; 0 = none
+	int64_t statement = 0;
+};
+```
+
+A consumer that keeps something per statement (tresor spec 061: an acting session's views) keys it by
+(`session_id`, `statement`): a query on a user call's connection is not the statement - one statement runs many.
+
 - **ACLA 4 → 5**: `Principal` is a member of `AuditEvent` by value (R4).
-- **ACLC 4 → 5**: `Principal` is a member of `AclSessionView` and `SessionOpenInfo`.
+- **ACLC 4 → 5**: `Principal` is a member of `AclSessionView` and `SessionOpenInfo`; `AclSessionView::statement`.
 - No claim value of the actor is carried (R7): who it is, by name.
 - Nothing else in either contract changes.
 
 `contracts/tresor_audit.hpp` (tresor's, R6 - changed by tresor spec 061, shipped in the same tag):
-- `TresorAuditEvent::actor` - the pool's principal, `<issuer>|<subject>`, and `actor_session` - the pool session's
+- `TresorAuditEvent::actor` - the pool's principal, as `principal` / `user` name one (`subject:<issuer>|<sub>`), and `actor_session` - the pool session's
   ops id; both empty off an acting session.
 - **TRSA 1 → 2**.
 
@@ -70,7 +86,7 @@ struct Principal {
 - A consumer reads `principal.actor.Empty()`: empty - the principal's own session, as before; set - a session a pool
   acts in.
 - **tresor** (spec 061): delegation as for the user's own session (the observer gets the user's token at the open);
-  nothing of the session cached; its audit names the actor.
+  nothing fetched for the session served to another statement (keyed by `statement`); its audit names the actor.
 - **acl-otel**: the actor's attributes on the audit records (`acl.actor.subject`, `.issuer`, `.client`, `.session`);
   the lineage identity facet stays the principal's.
 
@@ -85,7 +101,7 @@ hugr-node takes all three together (it compares the headers byte for byte).
 `scripts/check_headers.sh` compiles both headers standalone. The semantics are the consumers':
 - duckdb-acl: an acting session's statement events, published view and open notice carry the actor; an own session's
   carry none;
-- tresor: an acting session delegates and caches nothing;
+- tresor: an acting session delegates and serves nothing across statements;
 - acl-otel: the attributes on a record of an acting session, none on an own session's.
 
 ## Alternatives considered
