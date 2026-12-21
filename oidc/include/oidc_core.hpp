@@ -91,23 +91,29 @@ private:
 
 //! A CA bundle the built-in client trusts for https IN ADDITION to the system's roots (spec 016): a PEM file
 //! of one or more certificates - a private CA's, say, beside a public IdP's. Verification stays on; the
-//! bundle never replaces the system roots. The file is read on each https request; one that cannot be read
-//! or holds no certificate fails the request (no fallback to the system roots alone). A consumer's transport
-//! carries its own TLS and ignores it; a build without TLS refuses https whatever is set.
+//! system's roots are replaced only where a scope says so (CaTrust). The file is read on each https request; one
+//! that cannot be read or holds no certificate fails the request (no fallback to the system roots alone). A
+//! consumer's transport carries its own TLS and ignores it; a build without TLS refuses https whatever is set.
 //! The process's bundle where no scope sets one; empty (the default) is the system roots alone.
 void SetDefaultCaBundle(std::string path);
+//! What a scope's bundle is trusted with (spec 024).
+enum class CaTrust {
+	BESIDE_SYSTEM, // the system's roots count too (spec 016)
+	BUNDLE_ONLY    // the bundle alone: a certificate a public CA issued is refused
+};
 //! The calling thread's bundle while this lives, the module's own requests inside the call included. Scopes
 //! nest, the previous one is restored; a local variable only, ended in order. An empty path is the system
-//! roots alone, whatever the default.
+//! roots alone, whatever the default - and, with BUNDLE_ONLY, no anchor at all: every https request fails.
 class CaBundleScope {
 public:
-	explicit CaBundleScope(std::string path);
+	explicit CaBundleScope(std::string path, CaTrust trust = CaTrust::BESIDE_SYSTEM);
 	~CaBundleScope();
 	CaBundleScope(const CaBundleScope &) = delete;
 	CaBundleScope &operator=(const CaBundleScope &) = delete;
 
 private:
 	std::shared_ptr<const std::string> previous;
+	CaTrust previous_trust;
 };
 
 //! The issuer's endpoints, discovered or assembled by the caller.

@@ -47,6 +47,10 @@ system's roots; a bundle that cannot be read fails the request. tresor passes Du
 Windows a bundle turns off httplib's extra Schannel check (revocation, the Disallowed store) for every host;
 OpenSSL's verification still decides.
 
+A server whose certificate only one private CA may have issued - a Kubernetes API server a service account's token
+goes to - is read under `CaBundleScope(path, CaTrust::BUNDLE_ONLY)` (spec 024): the bundle alone, a public CA's
+certificate refused before the request is sent.
+
 ## Testing it
 
 ```sh

@@ -1603,6 +1603,25 @@ int main() {
 			Check(result.Ok(), "a TRUSTED CERTIFICATE block, comments, another block, CRLF: verifies " + result.error);
 		}
 
+		// the bundle alone (spec 024)
+		{
+			CaBundleScope alone(ca.pem_path, CaTrust::BUNDLE_ONLY);
+			auto result = HttpGet(node.Url());
+			Check(result.Ok(), "BUNDLE_ONLY: the bundle's CA verifies: " + result.error);
+			{
+				CaBundleScope wrong(other.pem_path, CaTrust::BUNDLE_ONLY);
+				auto before = node.hits.load();
+				Check(!HttpGet(node.Url()).Ok() && node.hits.load() == before,
+				      "BUNDLE_ONLY: another CA's server is refused before the request is sent");
+			}
+			{
+				CaBundleScope unnamed("", CaTrust::BUNDLE_ONLY);
+				auto none_named = HttpGet(node.Url());
+				Check(none_named.error.find("no CA bundle is named") != std::string::npos,
+				      "BUNDLE_ONLY without a bundle fails, never the system's roots: " + none_named.error);
+			}
+		}
+
 		// a bundle that cannot be used fails the request before it is sent - no fallback
 		auto hits = node.hits.load();
 		WriteFile(dir + "/garbage.pem", "not a certificate\n");
@@ -1645,6 +1664,14 @@ int main() {
 			CaBundleScope scope(ca.pem_path);
 			Check(HttpGet(public_node.Url()).Ok(), "the system's roots still count with a bundle set");
 			Check(HttpGet(node.Url()).Ok(), "and the bundle's CA beside them");
+			{
+				CaBundleScope alone(ca.pem_path, CaTrust::BUNDLE_ONLY);
+				Check(HttpGet(node.Url()).Ok(), "BUNDLE_ONLY: the bundle's CA");
+				auto before = public_node.hits.load();
+				Check(!HttpGet(public_node.Url()).Ok() && public_node.hits.load() == before,
+				      "BUNDLE_ONLY: a system root's server is refused, no request sent");
+			}
+			Check(HttpGet(public_node.Url()).Ok(), "the outer scope's trust is restored after it");
 		}
 		unsetenv("SSL_CERT_FILE");
 #endif
@@ -1654,6 +1681,9 @@ int main() {
 			auto result = HttpGet("https://www.google.com/");
 			Check(result.error.empty() && result.status > 0,
 			      "a public host still verifies with a bundle set: " + result.error);
+			CaBundleScope alone(ca.pem_path, CaTrust::BUNDLE_ONLY);
+			auto refused = HttpGet("https://www.google.com/");
+			Check(!refused.Ok() && refused.status == 0, "BUNDLE_ONLY: a public host is refused: " + refused.error);
 		}
 		auto cleanup = "rm -rf '" + dir + "'";
 		(void)system(cleanup.c_str());

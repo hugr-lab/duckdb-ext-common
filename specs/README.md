@@ -41,3 +41,4 @@ Research and thinking-out-loud live in the local, gitignored `design/` folder.
 | [021](021-acl-statement-trace/spec.md) | the statement's trace on the connection (ACLC 3) and a minted trace on the audit event (ACLA 4) - one trace from acl to tresor-server (duckdb-acl spec 204, tresor spec 054) | accepted |
 | [022](022-acl-user-context/spec.md) | the user's context on the connection (ACLC 4) - a service acting for sessions delegates only for a call acl runs in the user's context (duckdb-acl spec 207) | accepted |
 | [023](023-acl-actor/spec.md) | who acts for a principal (ACLA 5, ACLC 5, TRSA 2) - a service's pool runs its users' statements; the audit, the published session and the open notice name the pool (duckdb-acl spec 223, tresor spec 061) | implemented |
+| [024](024-oidc-ca-bundle-only/spec.md) | a CA bundle alone, without the system's roots - a request that carries a service account's token (duckdb-acl spec 225) | implemented |

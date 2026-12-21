@@ -172,6 +172,7 @@ std::string FormEncode(const std::map<std::string, std::string> &params) {
 std::mutex default_ca_bundle_lock;
 std::string default_ca_bundle;
 thread_local std::shared_ptr<const std::string> scoped_ca_bundle;
+thread_local CaTrust scoped_ca_trust = CaTrust::BESIDE_SYSTEM; // the scope's; a default bundle is beside the system's
 
 #ifdef DUCKDB_EXT_COMMON_OIDC_TLS
 std::string CurrentCaBundle() {
@@ -270,6 +271,11 @@ HttpResult Run(const UrlParts &url, int timeout_seconds, REQUEST &&request) {
 		client.set_read_timeout(timeout_seconds);
 		client.enable_server_certificate_verification(true);
 		auto bundle = CurrentCaBundle();
+		bool bundle_only = scoped_ca_bundle && scoped_ca_trust == CaTrust::BUNDLE_ONLY;
+		if (bundle.empty() && bundle_only) {
+			out.error = "no CA bundle is named, and the system's roots are not to be trusted here";
+			return out;
+		}
 		if (!bundle.empty()) {
 			auto pem = ReadCaBundle(bundle, out.error);
 			if (pem.empty()) {
@@ -277,9 +283,10 @@ HttpResult Run(const UrlParts &url, int timeout_seconds, REQUEST &&request) {
 			}
 			// added to this client's own store (its SSL_CTX, freed with it), and the system's roots loaded
 			// beside it: httplib's custom-CA default would otherwise leave them out. A certificate the store
-			// would not take is one anchor fewer - never more trust.
+			// would not take is one anchor fewer - never more trust. BUNDLE_ONLY (spec 024): left out, said
+			// outright rather than by httplib's default.
 			client.load_ca_cert_store(pem.data(), pem.size());
-			client.enable_system_ca(true);
+			client.enable_system_ca(!bundle_only);
 		}
 		auto res = request(client);
 		if (!res) {
@@ -681,13 +688,16 @@ void SetDefaultCaBundle(std::string path) {
 	default_ca_bundle = std::move(path);
 }
 
-CaBundleScope::CaBundleScope(std::string path) : previous(scoped_ca_bundle) {
+CaBundleScope::CaBundleScope(std::string path, CaTrust trust)
+    : previous(scoped_ca_bundle), previous_trust(scoped_ca_trust) {
 	// an empty one is kept as such: the system roots alone for this scope, whatever the default
 	scoped_ca_bundle = std::make_shared<const std::string>(std::move(path));
+	scoped_ca_trust = trust;
 }
 
 CaBundleScope::~CaBundleScope() {
 	scoped_ca_bundle = std::move(previous);
+	scoped_ca_trust = previous_trust;
 }
 
 HttpResult HttpSend(const std::string &method, const std::string &url,
