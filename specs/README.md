@@ -42,4 +42,4 @@ Research and thinking-out-loud live in the local, gitignored `design/` folder.
 | [022](022-acl-user-context/spec.md) | the user's context on the connection (ACLC 4) - a service acting for sessions delegates only for a call acl runs in the user's context (duckdb-acl spec 207) | accepted |
 | [023](023-acl-actor/spec.md) | who acts for a principal (ACLA 5, ACLC 5, TRSA 2) - a service's pool runs its users' statements; the audit, the published session and the open notice name the pool (duckdb-acl spec 223, tresor spec 061) | implemented |
 | [024](024-oidc-ca-bundle-only/spec.md) | a CA bundle alone, without the system's roots - a request that carries a service account's token (duckdb-acl spec 225) | implemented |
-| [025](025-session-renewed/spec.md) | a session's token was renewed (ACLC 6) - a service acting for sessions gets the client's newer token (duckdb-acl spec 229) | draft |
+| [025](025-session-renewed/spec.md) | a session's token was renewed (ACLC 6) - a service acting for sessions gets the client's newer token (duckdb-acl spec 229) | implemented |

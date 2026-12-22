@@ -1,8 +1,8 @@
 # Spec 025: a session's token was renewed (ACLC 6)
 
-- **Status**: draft
+- **Status**: implemented
 - **Date**: 2026-12-22
-- **Author**: hugr lab (the duckdb-acl session; the direction approved by the owner 2026-12-22)
+- **Author**: hugr lab (the duckdb-acl session; accepted by the owner 2026-12-22)
 - **Consumer side**: duckdb-acl spec 229 (the producer); tresor (reads it: a grant for the renewed token)
 
 ## Summary
