@@ -27,8 +27,9 @@
 //
 //      OnSessionOpen is called on the opening thread, after verification and before the session is
 //      usable, with the verified token by reference - valid ONLY for the call. acl never stores the
-//      token nor hands it anywhere else. OnSessionClose follows exactly once for every session
-//      OnSessionOpen was called for, whatever ended it.
+//      token nor hands it anywhere else. OnSessionRenewed (spec 025) follows when the session's client
+//      comes with a newer token of the same principal, under the same rule. OnSessionClose follows
+//      exactly once for every session OnSessionOpen was called for, whatever ended it.
 //
 //   3. The statement's trace (spec 021): on the same AclConnection, the trace context of the statement
 //      running now - with or without a session. acl publishes it for every statement it decides, and
@@ -54,7 +55,7 @@
 // observer interface, the two objects. Owned by duckdb-acl (R6).
 //
 // This is not an audit contract: R7 does not govern it, a stricter rule does - the token crosses
-// only as a reference during OnSessionOpen, and the session's handle never crosses at all. Nor is it
+// only as a reference during OnSessionOpen / OnSessionRenewed, and the session's handle never crosses at all. Nor is it
 // queued (R8): the open is synchronous by nature (the token must not outlive the call), so an
 // observer must return promptly - copy what it needs and do the slow part on its own thread. acl
 // cannot pre-empt an observer (a token reference must not outlive the call); it measures the calls,
@@ -82,8 +83,9 @@ namespace acl {
 struct AclConnectionContract {
 	static constexpr int32_t MAGIC = 0x41434C43; // "ACLC"
 	// 1: spec 005 (acl 078); 2: spec 007 - the publisher mark; 3: spec 021 - the statement's trace;
-	// 4: spec 022 - the user's context; 5: spec 023 - the actor (Principal::actor), the statement's id
-	static constexpr int32_t VERSION = 5;
+	// 4: spec 022 - the user's context; 5: spec 023 - the actor (Principal::actor), the statement's id;
+	// 6: spec 025 - OnSessionRenewed
+	static constexpr int32_t VERSION = 6;
 };
 
 //! A session as a statement runs under it. Never its handle: the handle is a bearer credential.
@@ -211,7 +213,7 @@ private:
 	AclStatementTrace trace;
 };
 
-//! What an observer learns when a session opens (the token comes beside it, by reference).
+//! What an observer learns when a session opens or its token is renewed (the token comes beside it, by reference).
 struct SessionOpenInfo {
 	string session_id;
 	Principal principal;
@@ -232,6 +234,13 @@ public:
 	//! yet returned). `access_token` is the verified token, valid ONLY during this call: copy what
 	//! you need. The client's connect waits on this call - return promptly.
 	virtual void OnSessionOpen(const SessionOpenInfo &info, const string &access_token) = 0;
+	//! Spec 025: the session's client came with a newer token of the same principal, verified in full.
+	//! `info` is the session's, with the renewed token's `expires_at` and `token_issuer`; `access_token`
+	//! is valid ONLY during this call. After the session's OnSessionOpen and before its OnSessionClose,
+	//! one renewal at a time, each token's `exp` later than the last. The client's call waits - return
+	//! promptly.
+	virtual void OnSessionRenewed(const SessionOpenInfo &info, const string &access_token) {
+	}
 	//! Exactly once for every session OnSessionOpen was called for, and after it, whatever ended it:
 	//! `reason` is acl's: client (closed, or replaced by the same connection re-authenticating), idle,
 	//! expired, killed (an operator), door_stopped, shutdown (the instance went away). A session that
