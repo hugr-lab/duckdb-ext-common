@@ -209,6 +209,13 @@ struct AuditLineageDataset {
 	vector<AuditLineageTag> tags;
 };
 
+//! A function an edge goes through: `sum`, `emeans_agg` of the extension `emeans`. A name of the catalog's, never an
+//! argument.
+struct AuditLineageFunction {
+	string name;
+	string extension; // empty = duckdb's own (core_functions included)
+};
+
 //! One edge: target field <- source field, with OpenLineage's transformation. Datasets are indices
 //! into AuditLineage::datasets. An empty `target_field` is an edge to the whole target (an INDIRECT
 //! filter / join / group key); an empty `source_field`, a source taken whole (an opaque function).
@@ -220,6 +227,9 @@ struct AuditLineageEdge {
 	string type;    // DIRECT / INDIRECT
 	string subtype; // IDENTITY / TRANSFORMATION / AGGREGATION / JOIN / GROUP_BY / FILTER / SORT / WINDOW / CONDITIONAL
 	bool masking = false;
+	//! spec 026: what made the value, the innermost first, each named once: `round(sum(x))` = sum, round. Empty for an
+	//! edge no function made and for one that is not the producer's to describe (a mask, a filter).
+	vector<AuditLineageFunction> functions;
 };
 
 //! OpenLineage ParentRunFacet / root parent: the external job a statement declared itself a step of.
@@ -495,8 +505,8 @@ public:
 	//! here), then the version.
 	static constexpr int32_t CONTRACT_MAGIC = 0x41434C41; // "ACLA"
 	// 2: spec 074 - the profile event, ProfileFor; 3: spec 014 - lineage; 4: spec 021 - a minted trace;
-	// 5: spec 023 - Principal::actor
-	static constexpr int32_t CONTRACT_VERSION = 5;
+	// 5: spec 023 - Principal::actor; 6: spec 026 - AuditLineageEdge::functions
+	static constexpr int32_t CONTRACT_VERSION = 6;
 	int32_t contract_magic = CONTRACT_MAGIC;
 	int32_t contract_version = CONTRACT_VERSION;
 
