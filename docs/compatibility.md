@@ -79,3 +79,8 @@ share has the same `CONTRACT_VERSION` in both.
 | v0.22.0 | `acl_lineage_sources` (unchanged) | `ACLS` | 1 | duckdb-acl | `v2.0.1` |
 | v0.22.0 | `secret_compute` (unchanged) | `SCMP` | 1 | this repository (neutral, R6) | `v2.0.1` |
 | v0.22.0 | `tresor_audit` (unchanged) | `TRSA` | 2 | tresor | `v2.0.1` |
+| v0.23.0 | `acl_audit` | `ACLA` | 6 | duckdb-acl | `v2.0.1` (spec 026: `AuditLineageEdge::functions`) |
+| v0.23.0 | `acl_connection` (unchanged) | `ACLC` | 6 | duckdb-acl | `v2.0.1` |
+| v0.23.0 | `acl_lineage_sources` (unchanged) | `ACLS` | 1 | duckdb-acl | `v2.0.1` |
+| v0.23.0 | `secret_compute` (unchanged) | `SCMP` | 1 | this repository (neutral, R6) | `v2.0.1` |
+| v0.23.0 | `tresor_audit` (unchanged) | `TRSA` | 2 | tresor | `v2.0.1` |
